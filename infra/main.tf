@@ -9,6 +9,10 @@ terraform {
       source  = "hashicorp/random"
       version = "~> 3.5"
     }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.4"
+    }
   }
 }
 
@@ -21,8 +25,13 @@ resource "random_id" "suffix" {
   byte_length = 4
 }
 
+# ==============================================================================
+# ARQUITECTURA BASE / LEGACY EC2 (Validada en IaC - Controlada por SCP de Lab)
+# ==============================================================================
+
 # 1. Red Aislada (VPC) - Requerimiento ES-03
 resource "aws_vpc" "main" {
+  count                = var.deploy_legacy_ec2 ? 1 : 0
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
   enable_dns_support   = true
@@ -34,12 +43,14 @@ resource "aws_vpc" "main" {
 }
 
 resource "aws_internet_gateway" "igw" {
-  vpc_id = aws_vpc.main.id
+  count  = var.deploy_legacy_ec2 ? 1 : 0
+  vpc_id = aws_vpc.main[0].id
   tags   = { Name = "${var.project_name}-igw" }
 }
 
 resource "aws_subnet" "public" {
-  vpc_id                  = aws_vpc.main.id
+  count                   = var.deploy_legacy_ec2 ? 1 : 0
+  vpc_id                  = aws_vpc.main[0].id
   cidr_block              = "10.0.1.0/24"
   availability_zone       = "${var.aws_region}a"
   map_public_ip_on_launch = true
@@ -48,23 +59,26 @@ resource "aws_subnet" "public" {
 }
 
 resource "aws_route_table" "public_rt" {
-  vpc_id = aws_vpc.main.id
+  count  = var.deploy_legacy_ec2 ? 1 : 0
+  vpc_id = aws_vpc.main[0].id
 
   route {
     cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.igw.id
+    gateway_id = aws_internet_gateway.igw[0].id
   }
 
   tags = { Name = "${var.project_name}-public-rt" }
 }
 
 resource "aws_route_table_association" "public_assoc" {
-  subnet_id      = aws_subnet.public.id
-  route_table_id = aws_route_table.public_rt.id
+  count          = var.deploy_legacy_ec2 ? 1 : 0
+  subnet_id      = aws_subnet.public[0].id
+  route_table_id = aws_route_table.public_rt[0].id
 }
 
 # 2. Base de Datos Operacional (DynamoDB) - Requerimiento RF-02
 resource "aws_dynamodb_table" "pedidos" {
+  count        = var.deploy_legacy_ec2 ? 1 : 0
   name         = "${var.project_name}-pedidos"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "pedido_id"
@@ -96,11 +110,12 @@ data "aws_ami" "amazon_linux_2023" {
 }
 
 resource "aws_instance" "web_server" {
+  count                  = var.deploy_legacy_ec2 ? 1 : 0
   ami                    = data.aws_ami.amazon_linux_2023.id
   instance_type          = "t3.micro"
-  subnet_id              = aws_subnet.public.id
-  vpc_security_group_ids = [aws_security_group.web_sg.id]
-  iam_instance_profile   = aws_iam_instance_profile.ec2_profile.name
+  subnet_id              = aws_subnet.public[0].id
+  vpc_security_group_ids = [aws_security_group.web_sg[0].id]
+  iam_instance_profile   = aws_iam_instance_profile.ec2_profile[0].name
 
   # Protección adicional: IMDSv2 obligatorio (Criterio 11 de rúbrica)
   metadata_options {
@@ -173,14 +188,19 @@ resource "aws_instance" "web_server" {
     Environment = var.environment
   }
 }
-# Empaquetado automatico del codigo Python de PenaExpress
+
+# ==============================================================================
+# 4. ARQUITECTURA SERVERLESS OPERATIVA (AWS Lambda + Function URL - Criterio 3.4)
+# ==============================================================================
+
+# Empaquetado automático del código Python de PeñaExpress
 data "archive_file" "lambda_zip" {
   type        = "zip"
   source_file = "${path.module}/../app/lambda_function.py"
   output_path = "${path.module}/lambda_function.zip"
 }
 
-# Servicio de Computo Serverless: AWS Lambda (Criterio 3.4)
+# Servicio de Cómputo Serverless: AWS Lambda
 resource "aws_lambda_function" "penaexpress_api" {
   filename         = data.archive_file.lambda_zip.output_path
   function_name    = "${var.project_name}-pedidos-api"
@@ -205,7 +225,7 @@ resource "aws_lambda_function" "penaexpress_api" {
   depends_on = [aws_cloudwatch_log_group.lambda_logs]
 }
 
-# Punto de acceso HTTPS publico controlado (Function URL)
+# Punto de acceso HTTPS público controlado (Function URL)
 resource "aws_lambda_function_url" "api_url" {
   function_name      = aws_lambda_function.penaexpress_api.function_name
   authorization_type = "NONE"
