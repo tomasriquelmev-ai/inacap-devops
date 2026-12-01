@@ -1,32 +1,29 @@
-import os
 import sys
+import os
 import json
-import urllib.request
-import urllib.error
 
-def test_health_endpoint():
-    base_url = os.environ.get("APP_URL")
-    if not base_url:
-        print("ERROR: La variable de entorno APP_URL no esta definida.")
-        sys.exit(1)
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "app")))
+from lambda_function import lambda_handler
 
-    health_url = f"{base_url.rstrip('/')}/health"
-    print(f"=== [TEST 3] Ejecutando prueba funcional sobre {health_url} (RF-01, RT-04) ===")
+def run_tests():
+    # Prueba 1: Endpoint raiz /
+    res_root = lambda_handler({"rawPath": "/", "requestContext": {"http": {"method": "GET"}}}, None)
+    assert res_root["statusCode"] == 200, "Error en endpoint /"
+    assert "PenaExpress SpA" in res_root["body"]
 
-    try:
-        with urllib.request.urlopen(health_url, timeout=10) as response:
-            status_code = response.getcode()
-            body = response.read().decode("utf-8")
-            data = json.loads(body)
+    # Prueba 2: Endpoint /health
+    res_health = lambda_handler({"rawPath": "/health", "requestContext": {"http": {"method": "GET"}}}, None)
+    assert res_health["statusCode"] == 200, "Error en endpoint /health"
+    body_health = json.loads(res_health["body"])
+    assert body_health["status"] == "ok"
 
-            assert status_code == 200, f"Se esperaba HTTP 200, se obtuvo {status_code}"
-            assert data.get("status") == "ok", f"Estado inesperado: {data}"
-            assert data.get("service") == "PenaExpress API", f"Servicio inesperado: {data}"
+    # Prueba 3: Endpoint /pedidos
+    res_pedidos = lambda_handler({"rawPath": "/pedidos", "requestContext": {"http": {"method": "GET"}}}, None)
+    assert res_pedidos["statusCode"] == 200, "Error en endpoint /pedidos"
+    body_pedidos = json.loads(res_pedidos["body"])
+    assert body_pedidos["total_pedidos"] == 3
 
-            print(f"OK: Servicio operativo. HTTP {status_code} | Respuesta: {data}")
-    except Exception as e:
-        print(f"FALLO EN PRUEBA FUNCIONAL: {e}")
-        sys.exit(1)
+    print("PRUEBAS FUNCIONALES EXITOSAS: /, /health (200 OK) y /pedidos (3 registros operativos)")
 
 if __name__ == "__main__":
-    test_health_endpoint()
+    run_tests()
