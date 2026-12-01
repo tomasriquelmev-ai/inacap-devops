@@ -62,3 +62,70 @@ flowchart TB
     end
 
     USER["Operadores / Repartidores<br/>PeñaExpress"] -- "HTTP :80" --> SG_WEB
+
+```
+Parte 2
+Sistema de Gestión de Configuración e Infraestructura como Código (IaC) — PeñaExpress SpA
+## 1. Descripción del Caso
+**PeñaExpress SpA** es una empresa logística dedicada a la distribución y despacho de paquetería urbana en la Región Metropolitana. Ante el crecimiento sostenido de pedidos diarios, su infraestructura tradicional —aprovisionada manualmente en servidores aislados— presentaba fallas de reproducibilidad, falta de visibilidad ante incidentes y demoras críticas de recuperación.
+
+Para resolver esta problemática, se diseñó e implementó una solución integral en **Amazon Web Services (AWS)** utilizando **Terraform (IaC)**, **Python**, **AWS CodeBuild**, **Amazon CloudWatch** y **AWS IAM**, garantizando despliegues automatizados, validación continua, telemetría en tiempo real y controles estrictos de seguridad.
+
+---
+
+## 2. Arquitectura de la Solución
+
+```mermaid
+flowchart TB
+    subgraph DevOps["Flujo DevOps & Automatización (CI/CD)"]
+        DEV["Equipo PeñaExpress<br/>(Git / GitHub)"] --> CB["AWS CodeBuild<br/>(INSTALL, PRE_BUILD, BUILD, POST_BUILD)"]
+        CB -- "1. Valida Sintaxis y Seguridad IaC" --> TF["Terraform IaC<br/>(infra/*.tf)"]
+        CB -- "2. Ejecuta API y Pruebas Funcionales" --> APP["API Logística Python<br/>(app/lambda_function.py)"]
+    end
+
+    subgraph AWS["AWS Cloud (us-east-1) - Recursos Aprovisionados"]
+        TF -- "Despliega Declarativamente" --> IAM["AWS IAM<br/>(Rol Mínimo Privilegio)"]
+        TF -- "Despliega Declarativamente" --> CW_LG["Amazon CloudWatch Logs<br/>(/aws/lambda/penaexpress-pedidos-api)"]
+        CB -- "3. Envía Telemetría JSON" --> CW_CB["Amazon CloudWatch Logs<br/>(/aws/codebuild/...)"]
+    end
+
+    subgraph LEGACY["Arquitectura Empresarial Extendida (Validada en IaC)"]
+        VPC["Amazon VPC + EC2 + DynamoDB + SNS + CloudTrail"]
+    end
+```
+Servicios AWS y Controles de Seguridad Implementados
+Terraform (IaC): Aprovisionamiento declarativo y reproducible de recursos en AWS.
+
+AWS CodeBuild: Pipeline automatizado de 4 fases (INSTALL, PRE_BUILD, BUILD, POST_BUILD) que valida sintaxis IaC, ejecuta análisis estático de seguridad, prueba los endpoints de la API y emite telemetría estructurada.
+
+Amazon CloudWatch Logs: Centralización de registros de ejecución (/aws/lambda/penaexpress-pedidos-api y /aws/codebuild/...) con retención controlada de 30 días.
+
+AWS IAM (Mínimo Privilegio): Rol penaexpress-lambda-least-privilege-role con política granular penaexpress-lambda-granular-policy restringida exclusivamente a escribir eventos de registro en su grupo asignado.
+
+4. Instrucciones de Ejecución y Despliegue
+Prerrequisitos
+Cuenta AWS activa con permisos de ejecución (AWS CloudShell o AWS CLI configurado).
+
+Terraform >= 1.5.0 y Python 3.11.
+
+Pasos de Ejecución Local / CloudShell
+Clonar el repositorio:
+
+Bash
+git clone [https://github.com/tomasriquelmev-ai/inacap-devops.git](https://github.com/tomasriquelmev-ai/inacap-devops.git)
+cd inacap-devops
+Ejecutar pruebas de infraestructura y seguridad estática:
+
+Bash
+chmod +x tests/test_infra.sh
+./tests/test_infra.sh
+Ejecutar pruebas funcionales de la API:
+
+Bash
+python3 tests/test_endpoint.py
+Desplegar infraestructura en AWS mediante Terraform:
+
+Bash
+cd infra
+terraform init
+terraform apply -auto-approve
