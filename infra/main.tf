@@ -100,6 +100,7 @@ resource "aws_dynamodb_table" "pedidos" {
 
 # 3. Instancia de Cómputo EC2 - Requerimiento RF-01
 data "aws_ami" "amazon_linux_2023" {
+  count       = var.deploy_legacy_ec2 ? 1 : 0
   most_recent = true
   owners      = ["amazon"]
 
@@ -111,7 +112,7 @@ data "aws_ami" "amazon_linux_2023" {
 
 resource "aws_instance" "web_server" {
   count                  = var.deploy_legacy_ec2 ? 1 : 0
-  ami                    = data.aws_ami.amazon_linux_2023.id
+  ami                    = data.aws_ami.amazon_linux_2023[0].id
   instance_type          = "t3.micro"
   subnet_id              = aws_subnet.public[0].id
   vpc_security_group_ids = [aws_security_group.web_sg[0].id]
