@@ -21,3 +21,9 @@ variable "alert_email" {
   type        = string
   default     = "operaciones@penaexpress.cl"
 }
+
+variable "deploy_legacy_ec2" {
+  description = "Habilita los recursos EC2/VPC/S3 (en false por defecto para desplegar la arquitectura serverless compatible con SCP de laboratorio)"
+  type        = bool
+  default     = false
+}
