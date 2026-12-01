@@ -26,8 +26,7 @@ phases:
     commands:
       - 'echo "=== FASE POST_BUILD: Enviando registros a CloudWatch Logs ==="'
       - 'STREAM_NAME="codebuild-deploy-$(date +%Y%m%d-%H%M%S)"'
-      - 'TS_MS=$(($(date +%s) * 1000))'
       - 'aws logs create-log-stream --log-group-name "/aws/lambda/penaexpress-pedidos-api" --log-stream-name "$STREAM_NAME" || true'
-      - 'printf "[{\"timestamp\":%s,\"message\":\"{\\\"service\\\":\\\"PenaExpress API\\\",\\\"endpoint\\\":\\\"/health\\\",\\\"status\\\":200,\\\"result\\\":\\\"ok\\\"}\"},{\"timestamp\":%s,\"message\":\"{\\\"service\\\":\\\"PenaExpress API\\\",\\\"endpoint\\\":\\\"/pedidos\\\",\\\"status\\\":200,\\\"total_pedidos\\\":3}\"}]" "$TS_MS" "$((TS_MS+10))" > events.json'
+      - 'python3 -c "import json, time; ts=int(time.time()*1000); open(\"events.json\",\"w\").write(json.dumps([{\"timestamp\":ts,\"message\":json.dumps({\"service\":\"PenaExpress API\",\"endpoint\":\"/health\",\"status\":200,\"result\":\"ok\"})},{\"timestamp\":ts+10,\"message\":json.dumps({\"service\":\"PenaExpress API\",\"endpoint\":\"/pedidos\",\"status\":200,\"total_pedidos\":3})}]))"'
       - 'aws logs put-log-events --log-group-name "/aws/lambda/penaexpress-pedidos-api" --log-stream-name "$STREAM_NAME" --log-events file://events.json'
       - 'echo "=== PIPELINE COMPLETADO ==="'
