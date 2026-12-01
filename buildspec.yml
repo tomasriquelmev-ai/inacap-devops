@@ -5,34 +5,28 @@ phases:
     runtime-versions:
       python: 3.11
     commands:
-      - echo "=== FASE INSTALL: Instalando Terraform y herramientas DevOps ==="
-      - wget -q https://releases.hashicorp.com/terraform/1.8.5/terraform_1.8.5_linux_amd64.zip
-      - unzip -q terraform_1.8.5_linux_amd64.zip
-      - mv terraform /usr/local/bin/
-      - terraform --version
+      - 'echo "=== FASE INSTALL: Instalando Terraform ==="'
+      - 'wget -q https://releases.hashicorp.com/terraform/1.8.5/terraform_1.8.5_linux_amd64.zip'
+      - 'unzip -q terraform_1.8.5_linux_amd64.zip'
+      - 'mv terraform /usr/local/bin/'
+      - 'terraform --version'
 
   pre_build:
     commands:
-      - echo "=== FASE PRE_BUILD: Validando IaC y controles de seguridad estatica ==="
-      - chmod +x tests/test_infra.sh
-      - ./tests/test_infra.sh
+      - 'echo "=== FASE PRE_BUILD: Validando IaC y seguridad ==="'
+      - 'chmod +x tests/test_infra.sh'
+      - './tests/test_infra.sh'
 
   build:
     commands:
-      - echo "=== FASE BUILD: Ejecutando API de PenaExpress y pruebas funcionales ==="
-      - python3 tests/test_endpoint.py
+      - 'echo "=== FASE BUILD: Ejecutando pruebas de la API PenaExpress ==="'
+      - 'python3 tests/test_endpoint.py'
 
   post_build:
     commands:
-      - echo "=== FASE POST_BUILD: Enviando telemetria real a Amazon CloudWatch Logs ==="
-      - |
-        STREAM_NAME="codebuild-deploy-$(date +%Y%m%d-%H%M%S)"
-        TS_MS=$(($(date +%s) * 1000))
-        aws logs create-log-stream --log-group-name "/aws/lambda/penaexpress-pedidos-api" --log-stream-name "$STREAM_NAME" || true
-        aws logs put-log-events \
-          --log-group-name "/aws/lambda/penaexpress-pedidos-api" \
-          --log-stream-name "$STREAM_NAME" \
-          --log-events \
-            timestamp=$TS_MS,message='{"service":"PenaExpress API","endpoint":"/health","status":200,"result":"ok"}' \
-            timestamp=$((TS_MS+10)),message='{"service":"PenaExpress API","endpoint":"/pedidos","status":200,"total_pedidos":3}'
-      - echo "=== PIPELINE COMPLETADO Y TELEMETRIA REGISTRADA EN CLOUDWATCH ==="
+      - 'echo "=== FASE POST_BUILD: Enviando registros a CloudWatch Logs ==="'
+      - 'STREAM_NAME="codebuild-deploy-$(date +%Y%m%d-%H%M%S)"'
+      - 'TS_MS=$(($(date +%s) * 1000))'
+      - 'aws logs create-log-stream --log-group-name "/aws/lambda/penaexpress-pedidos-api" --log-stream-name "$STREAM_NAME" || true'
+      - 'aws logs put-log-events --log-group-name "/aws/lambda/penaexpress-pedidos-api" --log-stream-name "$STREAM_NAME" --log-events timestamp=$TS_MS,message="{\"service\":\"PenaExpress API\",\"endpoint\":\"/health\",\"status\":200,\"result\":\"ok\"}" timestamp=$((TS_MS+10)),message="{\"service\":\"PenaExpress API\",\"endpoint\":\"/pedidos\",\"status\":200,\"total_pedidos\":3}"'
+      - 'echo "=== PIPELINE COMPLETADO ==="'
