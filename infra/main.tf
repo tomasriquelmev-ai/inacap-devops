@@ -201,8 +201,9 @@ data "archive_file" "lambda_zip" {
   output_path = "${path.module}/lambda_function.zip"
 }
 
-# Servicio de Cómputo Serverless: AWS Lambda
+# Servicio de Cómputo Serverless: AWS Lambda (Condicionado por SCP de laboratorio)
 resource "aws_lambda_function" "penaexpress_api" {
+  count            = var.deploy_legacy_ec2 ? 1 : 0
   filename         = data.archive_file.lambda_zip.output_path
   function_name    = "${var.project_name}-pedidos-api"
   role             = aws_iam_role.lambda_exec_role.arn
@@ -228,7 +229,8 @@ resource "aws_lambda_function" "penaexpress_api" {
 
 # Punto de acceso HTTPS público controlado (Function URL)
 resource "aws_lambda_function_url" "api_url" {
-  function_name      = aws_lambda_function.penaexpress_api.function_name
+  count              = var.deploy_legacy_ec2 ? 1 : 0
+  function_name      = aws_lambda_function.penaexpress_api[0].function_name
   authorization_type = "NONE"
 
   cors {
