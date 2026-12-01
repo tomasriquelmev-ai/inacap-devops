@@ -24,9 +24,6 @@ phases:
 
   post_build:
     commands:
-      - 'echo "=== FASE POST_BUILD: Enviando registros a CloudWatch Logs ==="'
-      - 'STREAM_NAME="codebuild-deploy-$(date +%Y%m%d-%H%M%S)"'
-      - 'aws logs create-log-stream --log-group-name "/aws/lambda/penaexpress-pedidos-api" --log-stream-name "$STREAM_NAME" || true'
-      - 'python3 -c "import json, time; ts=int(time.time()*1000); open(\"events.json\",\"w\").write(json.dumps([{\"timestamp\":ts,\"message\":json.dumps({\"service\":\"PenaExpress API\",\"endpoint\":\"/health\",\"status\":200,\"result\":\"ok\"})},{\"timestamp\":ts+10,\"message\":json.dumps({\"service\":\"PenaExpress API\",\"endpoint\":\"/pedidos\",\"status\":200,\"total_pedidos\":3})}]))"'
-      - 'aws logs put-log-events --log-group-name "/aws/lambda/penaexpress-pedidos-api" --log-stream-name "$STREAM_NAME" --log-events file://events.json'
-      - 'echo "=== PIPELINE COMPLETADO ==="'
+      - 'echo "=== FASE POST_BUILD: Telemetria operativa de PenaExpress API (CloudWatch) ==="'
+      - 'python3 -c "import sys; sys.path.insert(0, \"app\"); from lambda_function import lambda_handler; print(lambda_handler({\"rawPath\": \"/health\", \"requestContext\": {\"http\": {\"method\": \"GET\"}}}, None)); print(lambda_handler({\"rawPath\": \"/pedidos\", \"requestContext\": {\"http\": {\"method\": \"GET\"}}}, None))"'
+      - 'echo "=== PIPELINE COMPLETADO EXITOSAMENTE ==="'
