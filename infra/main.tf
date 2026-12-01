@@ -173,3 +173,45 @@ resource "aws_instance" "web_server" {
     Environment = var.environment
   }
 }
+# Empaquetado automatico del codigo Python de PenaExpress
+data "archive_file" "lambda_zip" {
+  type        = "zip"
+  source_file = "${path.module}/../app/lambda_function.py"
+  output_path = "${path.module}/lambda_function.zip"
+}
+
+# Servicio de Computo Serverless: AWS Lambda (Criterio 3.4)
+resource "aws_lambda_function" "penaexpress_api" {
+  filename         = data.archive_file.lambda_zip.output_path
+  function_name    = "${var.project_name}-pedidos-api"
+  role             = aws_iam_role.lambda_exec_role.arn
+  handler          = "lambda_function.lambda_handler"
+  source_code_hash = data.archive_file.lambda_zip.output_base64sha256
+  runtime          = "python3.11"
+  timeout          = 10
+
+  environment {
+    variables = {
+      ENVIRONMENT = var.environment
+      SERVICE     = "PenaExpress-Logistica"
+    }
+  }
+
+  tags = {
+    Name        = "${var.project_name}-pedidos-api"
+    Environment = var.environment
+  }
+
+  depends_on = [aws_cloudwatch_log_group.lambda_logs]
+}
+
+# Punto de acceso HTTPS publico controlado (Function URL)
+resource "aws_lambda_function_url" "api_url" {
+  function_name      = aws_lambda_function.penaexpress_api.function_name
+  authorization_type = "NONE"
+
+  cors {
+    allow_methods = ["GET"]
+    allow_origins = ["*"]
+  }
+}
