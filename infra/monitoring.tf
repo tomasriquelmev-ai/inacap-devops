@@ -151,7 +151,7 @@ resource "aws_cloudtrail" "audit_trail" {
 # 4. MONITOREO Y OBSERVABILIDAD SERVERLESS OPERATIVA (CloudWatch - Criterio 3.4)
 # ==============================================================================
 
-# Grupo de logs centralizado de la API Lambda de PeñaExpress
+# Grupo de logs centralizado de la API de PeñaExpress (Activo en vivo)
 resource "aws_cloudwatch_log_group" "lambda_logs" {
   name              = "/aws/lambda/${var.project_name}-pedidos-api"
   retention_in_days = 30
@@ -162,8 +162,9 @@ resource "aws_cloudwatch_log_group" "lambda_logs" {
   }
 }
 
-# Alarma temprana ante errores de ejecución en la API Lambda
+# Alarma temprana ante errores de ejecución (Condicionada por SCP de laboratorio)
 resource "aws_cloudwatch_metric_alarm" "api_errors_alarm" {
+  count               = var.deploy_legacy_ec2 ? 1 : 0
   alarm_name          = "${var.project_name}-api-errors-alarm"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
@@ -175,6 +176,6 @@ resource "aws_cloudwatch_metric_alarm" "api_errors_alarm" {
   alarm_description   = "Alerta temprana: Se detectaron errores en la API serverless de PenaExpress"
 
   dimensions = {
-    FunctionName = aws_lambda_function.penaexpress_api.function_name
+    FunctionName = aws_lambda_function.penaexpress_api[0].function_name
   }
 }
